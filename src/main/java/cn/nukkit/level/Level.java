@@ -2204,7 +2204,7 @@ public class Level implements ChunkManager, Metadatable, GeneratorTaskFactory {
         if (blockId >= CustomBlockManager.LOWEST_CUSTOM_BLOCK_ID) {
             block = CustomBlockManager.get().getBlock(fullId);
         } else {
-            block = Block.fullList[fullId];
+            block = Block.getPrototype(blockId, fullId & Block.DATA_MASK);
         }
 
         this.setBlock(x, y, z, layer, block, false, false);

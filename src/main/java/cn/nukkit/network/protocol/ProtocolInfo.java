@@ -98,8 +98,9 @@ public interface ProtocolInfo {
     int v1_26_50 = 2193;
     int v1_26_60_29 = 2223;
     int v1_26_60 = 2225;
+    int v1_26_70 = 2259;
 
-    int CURRENT_PROTOCOL = DataPacket.CONST(v1_26_60);
+    int CURRENT_PROTOCOL = DataPacket.CONST(v1_26_70);
 
     List<Integer> SUPPORTED_PROTOCOLS = Ints.asList(
             v1_13_0, v1_14_0, v1_14_60, v1_16_0, v1_16_20, v1_16_100_0, v1_16_100_51, v1_16_100_52, v1_16_100,
@@ -111,12 +112,12 @@ public interface ProtocolInfo {
             v1_20_70, v1_20_80, v1_21_0, v1_21_2, v1_21_20, v1_21_30, v1_21_40, v1_21_50_28, v1_21_50, v1_21_60,
             v1_21_70_24, v1_21_70, v1_21_80, v1_21_90, v1_21_93, v1_21_100, v1_21_110, v1_21_111, v1_21_120, v1_21_124,
             v1_21_130_28, v1_21_130, v1_26_0, v1_26_10, v1_26_20_26, v1_26_20, v1_26_30, v1_26_40, v1_26_44placeholderNot45release,
-            v1_26_50_27, v1_26_50, v1_26_60_29, v1_26_60
+            v1_26_50_27, v1_26_50, v1_26_60_29, v1_26_60, v1_26_70
     );
 
     Set<Integer> ENABLED_PROTOCOLS = Sets.newHashSet(SUPPORTED_PROTOCOLS);
 
-    String MINECRAFT_VERSION_NETWORK = "1.26.60";
+    String MINECRAFT_VERSION_NETWORK = "1.26.70";
     String MINECRAFT_VERSION = 'v' + MINECRAFT_VERSION_NETWORK;
 
     byte BATCH_PACKET = (byte) 0xff;

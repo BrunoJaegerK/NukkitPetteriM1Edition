@@ -1,6 +1,8 @@
 package cn.nukkit.level;
 
 import cn.nukkit.Nukkit;
+import cn.nukkit.Server;
+import cn.nukkit.block.Block;
 import cn.nukkit.block.BlockID;
 import cn.nukkit.nbt.tag.CompoundTag;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
@@ -18,8 +20,8 @@ import java.util.Map;
 public class BlockPalette {
 
     private final int protocol;
-    private final QuickLookupTable legacyToRuntimeId = new QuickLookupTable();
-    private final QuickLookupTable runtimeIdToLegacy = new QuickLookupTable();
+    private final QuickLookupTable legacyToRuntimeId = new QuickLookupTable(10346511);
+    private final QuickLookupTable runtimeIdToLegacy = new QuickLookupTable(23959);
     private final Map<CompoundTag, Integer> stateToLegacy = new HashMap<>();
     private volatile boolean locked;
 
@@ -29,10 +31,24 @@ public class BlockPalette {
 
     private static class QuickLookupTable {
 
+        private QuickLookupTable(int prefill) {
+            if (Server.getInstance().getPropertyBoolean("sc-palette-opt", false)) {
+                array = fill(new int[prefill + 1], 0);
+            } else {
+                map = new Int2IntOpenHashMap();
+                map.defaultReturnValue(-1);
+            }
+        }
+
         private int[] array;
+        private Int2IntOpenHashMap map;
 
         private void clear() {
             array = null;
+
+            if (map != null) {
+                map.clear();
+            }
         }
 
         private static int[] fill(int[] array, int start) {
@@ -48,6 +64,11 @@ public class BlockPalette {
                 throw new IllegalArgumentException();
             }
 
+            if (map != null) {
+                map.put(k, v);
+                return;
+            }
+
             if (array == null) {
                 array = fill(new int[k + 1], 0);
             } else if (array.length <= k) {
@@ -58,6 +79,11 @@ public class BlockPalette {
         }
 
         private void putIfAbsent(int k, int v) {
+            if (map != null) {
+                map.putIfAbsent(k, v);
+                return;
+            }
+
             if (get(k) != -1) {
                 return;
             }
@@ -66,6 +92,10 @@ public class BlockPalette {
         }
 
         private int get(int k) {
+            if (map != null) {
+                return map.get(k);
+            }
+
             if (k < 0 || array == null || k >= array.length) {
                 return -1;
             }
@@ -74,6 +104,10 @@ public class BlockPalette {
         }
 
         private Int2IntMap toIntMap() {
+            if (map != null) {
+                return map;
+            }
+
             Int2IntOpenHashMap map = new Int2IntOpenHashMap(array != null ? array.length : 0);
             map.defaultReturnValue(-1);
 
@@ -98,12 +132,35 @@ public class BlockPalette {
         this.stateToLegacy.clear();
     }
 
+    public void registerState(int blockId, int data, int runtimeId) {
+        this.registerState(blockId, data, runtimeId, false);
+    }
+
+    public void registerState(int blockId, int data, int runtimeId, boolean replaceRuntimeMapping) {
+        if (this.locked) {
+            throw new IllegalStateException("Block palette is already locked!");
+        }
+
+        int legacyId = blockId << Block.DATA_BITS | data;
+        this.legacyToRuntimeId.put(legacyId, runtimeId);
+
+        if (replaceRuntimeMapping) {
+            this.runtimeIdToLegacy.put(runtimeId, legacyId);
+        } else {
+            this.runtimeIdToLegacy.putIfAbsent(runtimeId, legacyId);
+        }
+    }
+
+    /**
+     * Registers a legacy block state together with its NBT representation.
+     * Required by custom-block palette reconstruction and LevelDB state lookup.
+     */
     public void registerState(int blockId, int data, int runtimeId, CompoundTag blockState) {
         if (this.locked) {
             throw new IllegalStateException("Block palette is already locked!");
         }
 
-        int legacyId = blockId << 6 | data;
+        int legacyId = blockId << Block.DATA_BITS | data;
         this.legacyToRuntimeId.put(legacyId, runtimeId);
         this.runtimeIdToLegacy.putIfAbsent(runtimeId, legacyId);
         this.stateToLegacy.putIfAbsent(blockState, legacyId);
@@ -114,12 +171,12 @@ public class BlockPalette {
     }
 
     public int getRuntimeId(int id, int meta) {
-        int legacyId = id << 6 | meta;
+        int legacyId = id << Block.DATA_BITS | meta;
         int runtimeId = this.legacyToRuntimeId.get(legacyId);
         if (runtimeId == -1) {
-            runtimeId = legacyToRuntimeId.get(id << 6);
+            runtimeId = legacyToRuntimeId.get(id << Block.DATA_BITS);
             if (runtimeId == -1) {
-                runtimeId = legacyToRuntimeId.get(BlockID.INFO_UPDATE << 6);
+                runtimeId = legacyToRuntimeId.get(BlockID.INFO_UPDATE << Block.DATA_BITS);
                 if (Nukkit.DEBUG > 1) {
                     log.warn("({}) Missing block runtime id mappings for {}:{}", this.protocol, id, meta);
                 }
@@ -134,7 +191,7 @@ public class BlockPalette {
             if (Nukkit.DEBUG > 1) {
                 log.warn("({}) Missing block runtime id mappings for {}", this.protocol, legacyId);
             }
-            return legacyToRuntimeId.get(BlockID.INFO_UPDATE << 6);
+            return legacyToRuntimeId.get(BlockID.INFO_UPDATE << Block.DATA_BITS);
         }
         return runtimeId;
     }

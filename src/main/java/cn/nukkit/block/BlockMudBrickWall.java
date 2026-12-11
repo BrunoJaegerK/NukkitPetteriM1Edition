@@ -5,7 +5,7 @@ import cn.nukkit.network.protocol.ProtocolInfo;
 import cn.nukkit.utils.BlockColor;
 import cn.nukkit.utils.material.BlockType;
 
-public class BlockMudBrickWall extends BlockWall {
+public class BlockMudBrickWall extends BlockWallIndependentID {
 
     public BlockMudBrickWall() {
         this(0);

@@ -3,7 +3,7 @@ package cn.nukkit.block;
 import cn.nukkit.network.protocol.ProtocolInfo;
 import cn.nukkit.utils.material.BlockType;
 
-public class BlockWallDeepslateCobbled extends BlockWall {
+public class BlockWallDeepslateCobbled extends BlockWallIndependentID {
 
     public BlockWallDeepslateCobbled() {
         this(0);

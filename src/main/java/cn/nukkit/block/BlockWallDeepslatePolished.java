@@ -3,7 +3,7 @@ package cn.nukkit.block;
 import cn.nukkit.network.protocol.ProtocolInfo;
 import cn.nukkit.utils.material.BlockType;
 
-public class BlockWallDeepslatePolished extends BlockWall {
+public class BlockWallDeepslatePolished extends BlockWallIndependentID {
 
     public BlockWallDeepslatePolished() {
         this(0);

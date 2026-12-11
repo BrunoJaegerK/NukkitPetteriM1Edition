@@ -4,13 +4,16 @@ import cn.nukkit.Nukkit;
 import cn.nukkit.Server;
 import cn.nukkit.block.Block;
 import cn.nukkit.block.BlockID;
+import cn.nukkit.block.BlockWall;
+import cn.nukkit.block.custom.properties.BlockProperties;
+import cn.nukkit.block.properties.VanillaProperties;
+import cn.nukkit.block.properties.WallConnectionType;
 import cn.nukkit.nbt.NBTIO;
 import cn.nukkit.nbt.tag.CompoundTag;
 import cn.nukkit.nbt.tag.ListTag;
 import cn.nukkit.network.protocol.ProtocolInfo;
 import cn.nukkit.utils.Utils;
 import com.google.common.io.ByteStreams;
-import com.google.gson.reflect.TypeToken;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -20,7 +23,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteOrder;
-import java.util.Collection;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -67,6 +69,7 @@ public class GlobalBlockPalette {
     private static final BlockPalette blockPalette2168 = new BlockPalette(ProtocolInfo.v1_26_40);
     private static final BlockPalette blockPalette2192 = new BlockPalette(ProtocolInfo.v1_26_50_27);
     private static final BlockPalette blockPalette2223 = new BlockPalette(ProtocolInfo.v1_26_60_29);
+    private static final BlockPalette blockPalette2259 = new BlockPalette(ProtocolInfo.v1_26_70);
 
     // Leave this public to expose for custom blocks impl
     public static final BlockPalette[] NEW_PALETTES = new BlockPalette[]{
@@ -106,7 +109,8 @@ public class GlobalBlockPalette {
             blockPalette1001,
             blockPalette2168,
             blockPalette2192,
-            blockPalette2223
+            blockPalette2223,
+            blockPalette2259
     }; // Did you remember to update getChunkProtocol/matchChunkProtocol?
     private static final Int2IntMap legacyToRuntimeId388 = new Int2IntOpenHashMap();
 
@@ -133,14 +137,10 @@ public class GlobalBlockPalette {
         private String name;
     }
 
-    private static class TableEntryCollectionTypeToken extends TypeToken<Collection<TableEntry>> {
-    }
-
-    private static class TableEntryOldCollectionTypeToken extends TypeToken<Collection<TableEntryOld>> {
-    }
-
     public static BlockPalette getPaletteByProtocol(int protocolId) {
-        if (protocolId >= ProtocolInfo.v1_26_60_29) {
+        if (protocolId >= ProtocolInfo.v1_26_70) {
+            return blockPalette2259;
+        } else if (protocolId >= ProtocolInfo.v1_26_60_29) {
             return blockPalette2223;
         } else if (protocolId >= ProtocolInfo.v1_26_50_27) {
             return blockPalette2192;
@@ -310,6 +310,48 @@ public class GlobalBlockPalette {
         }
     }
 
+    /**
+     * The shipped palettes only contain the default state of each wall, the connection states are derived from it.
+     * Vanilla sorts them by west, south, east, north and finally the post bit, the last one changing first.
+     */
+    private static void registerWallStates(BlockPalette blockPalette) {
+        WallConnectionType[] connections = WallConnectionType.values();
+
+        for (int id = 0; id < Block.MAX_BLOCK_ID; id++) {
+            Block block = Block.getPrototype(id, 0);
+            if (!(block instanceof BlockWall)) {
+                continue;
+            }
+
+            BlockProperties properties = ((BlockWall) block).getBlockProperties();
+            boolean typed = properties.contains(BlockWall.WALL_TYPE);
+            int typeCount = typed ? BlockWall.WallType.values().length : 1;
+
+            for (int type = 0; type < typeCount; type++) {
+                int typeMeta = typed
+                        ? properties.setValue(0, BlockWall.WALL_TYPE.getName(), BlockWall.WallType.values()[type])
+                        : 0;
+                int runtimeId = blockPalette.getRuntimeId(id, typeMeta);
+
+                for (WallConnectionType west : connections) {
+                    int westMeta = properties.setValue(typeMeta, VanillaProperties.WALL_CONNECTION_TYPE_WEST.getName(), west);
+                    for (WallConnectionType south : connections) {
+                        int southMeta = properties.setValue(westMeta, VanillaProperties.WALL_CONNECTION_TYPE_SOUTH.getName(), south);
+                        for (WallConnectionType east : connections) {
+                            int eastMeta = properties.setValue(southMeta, VanillaProperties.WALL_CONNECTION_TYPE_EAST.getName(), east);
+                            for (WallConnectionType north : connections) {
+                                int northMeta = properties.setValue(eastMeta, VanillaProperties.WALL_CONNECTION_TYPE_NORTH.getName(), north);
+                                blockPalette.registerState(id, northMeta, runtimeId++, true);
+                                blockPalette.registerState(id,
+                                        properties.setBooleanValue(northMeta, VanillaProperties.WALL_POST.getName(), true), runtimeId++, true);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private static void loadBlockStates(ListTag<CompoundTag> blockStates, BlockPalette blockPalette) {
         List<CompoundTag> stateOverloads = new ObjectArrayList<>();
         for (CompoundTag state : blockStates.getAll()) {
@@ -325,6 +367,8 @@ public class GlobalBlockPalette {
             registerBlockState(blockPalette, state, true);
         }
 
+        registerWallStates(blockPalette);
+
         blockPalette.lock(); // prevent adding new states
     }
 
@@ -338,12 +382,7 @@ public class GlobalBlockPalette {
             return false;
         }
 
-        CompoundTag vanillaState = state
-                .remove("id")
-                .remove("data")
-                .remove("runtimeId")
-                .remove("stateOverload");
-        blockPalette.registerState(id, data, runtimeId, vanillaState);
+        blockPalette.registerState(id, data, runtimeId);
         return true;
     }
 
