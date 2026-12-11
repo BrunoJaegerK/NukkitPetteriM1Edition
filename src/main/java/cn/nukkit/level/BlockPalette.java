@@ -4,6 +4,7 @@ import cn.nukkit.Nukkit;
 import cn.nukkit.Server;
 import cn.nukkit.block.Block;
 import cn.nukkit.block.BlockID;
+import cn.nukkit.nbt.tag.CompoundTag;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntMaps;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
@@ -11,6 +12,8 @@ import lombok.Data;
 import lombok.extern.log4j.Log4j2;
 
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 
 @Data
 @Log4j2
@@ -19,6 +22,7 @@ public class BlockPalette {
     private final int protocol;
     private final QuickLookupTable legacyToRuntimeId = new QuickLookupTable(10346511);
     private final QuickLookupTable runtimeIdToLegacy = new QuickLookupTable(23959);
+    private final Map<CompoundTag, Integer> stateToLegacy = new HashMap<>();
     private volatile boolean locked;
 
     public BlockPalette(int protocol) {
@@ -125,6 +129,7 @@ public class BlockPalette {
         this.locked = false;
         this.legacyToRuntimeId.clear();
         this.runtimeIdToLegacy.clear();
+        this.stateToLegacy.clear();
     }
 
     public void registerState(int blockId, int data, int runtimeId) {
@@ -144,6 +149,21 @@ public class BlockPalette {
         } else {
             this.runtimeIdToLegacy.putIfAbsent(runtimeId, legacyId);
         }
+    }
+
+    /**
+     * Registers a legacy block state together with its NBT representation.
+     * Required by custom-block palette reconstruction and LevelDB state lookup.
+     */
+    public void registerState(int blockId, int data, int runtimeId, CompoundTag blockState) {
+        if (this.locked) {
+            throw new IllegalStateException("Block palette is already locked!");
+        }
+
+        int legacyId = blockId << Block.DATA_BITS | data;
+        this.legacyToRuntimeId.put(legacyId, runtimeId);
+        this.runtimeIdToLegacy.putIfAbsent(runtimeId, legacyId);
+        this.stateToLegacy.putIfAbsent(blockState, legacyId);
     }
 
     public void lock() {
@@ -178,6 +198,10 @@ public class BlockPalette {
 
     public int getLegacyFullId(int runtimeId) {
         return this.runtimeIdToLegacy.get(runtimeId);
+    }
+
+    public int getLegacyFullId(CompoundTag state) {
+        return this.stateToLegacy.getOrDefault(state, -1);
     }
 
     public Int2IntMap getLegacyToRuntimeIdMap() {
