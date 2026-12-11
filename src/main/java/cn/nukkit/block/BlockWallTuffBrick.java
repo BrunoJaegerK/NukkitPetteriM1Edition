@@ -3,7 +3,7 @@ package cn.nukkit.block;
 import cn.nukkit.network.protocol.ProtocolInfo;
 import cn.nukkit.utils.material.BlockType;
 
-public class BlockWallTuffBrick extends BlockWall {
+public class BlockWallTuffBrick extends BlockWallIndependentID {
 
     public BlockWallTuffBrick() {
         this(0);

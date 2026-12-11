@@ -38,9 +38,10 @@ import java.util.Optional;
 public abstract class Block extends Position implements Metadatable, Cloneable, AxisAlignedBB, BlockID {
 
     public static final int MAX_BLOCK_ID = 2048;
-    public static final int DATA_BITS = 6;
+    public static final int DATA_BITS = 13;
     public static final int DATA_SIZE = 1 << DATA_BITS;
     public static final int DATA_MASK = DATA_SIZE - 1;
+    public static final int CACHED_DATA_SIZE = 64;
 
     public static final BlockLayer LAYER_NORMAL = BlockLayer.NORMAL;
     public static final BlockLayer LAYER_WATERLOGGED = BlockLayer.WATERLOGGED;
@@ -85,7 +86,7 @@ public abstract class Block extends Position implements Metadatable, Cloneable, 
     public static void init() {
         if (list == null) {
             list = new Class[MAX_BLOCK_ID];
-            fullList = new Block[MAX_BLOCK_ID * DATA_SIZE];
+            fullList = new Block[MAX_BLOCK_ID * CACHED_DATA_SIZE];
             light = new int[MAX_BLOCK_ID];
             lightFilter = new int[MAX_BLOCK_ID];
             solid = new boolean[MAX_BLOCK_ID];
@@ -111,9 +112,9 @@ public abstract class Block extends Position implements Metadatable, Cloneable, 
                             Constructor<?> constructor = c.getDeclaredConstructor(int.class, int.class);
                             constructor.setAccessible(true);
                             block = (Block) constructor.newInstance(id, 0);
-                            for (int data = 0; data < (1 << DATA_BITS); ++data) {
-                                int fullId = (id << DATA_BITS) | data;
-                                fullList[fullId] = (Block) constructor.newInstance(id, data);
+                            for (int data = 0; data < CACHED_DATA_SIZE; ++data) {
+                                int cacheIndex = (id * CACHED_DATA_SIZE) | data;
+                                fullList[cacheIndex] = (Block) constructor.newInstance(id, data);
                             }
                             hasMeta[id] = true;
                         } else {
@@ -122,8 +123,8 @@ public abstract class Block extends Position implements Metadatable, Cloneable, 
                                 @SuppressWarnings("rawtypes")
                                 Constructor constructor = c.getDeclaredConstructor(int.class);
                                 constructor.setAccessible(true);
-                                for (int data = 0; data < (1 << DATA_BITS); ++data) {
-                                    int fullId = (id << DATA_BITS) | data;
+                                for (int data = 0; data < CACHED_DATA_SIZE; ++data) {
+                                    int cacheIndex = (id * CACHED_DATA_SIZE) | data;
                                     Block blockState;
                                     try {
                                         blockState = (Block) constructor.newInstance(data);
@@ -134,13 +135,12 @@ public abstract class Block extends Position implements Metadatable, Cloneable, 
                                         Server.getInstance().getLogger().error("Error while registering " + c.getName(), e);
                                         blockState = new BlockUnknown(id, data);
                                     }
-                                    fullList[fullId] = blockState;
+                                    fullList[cacheIndex] = blockState;
                                 }
                                 hasMeta[id] = true;
                             } catch (NoSuchMethodException ignore) {
-                                for (int data = 0; data < DATA_SIZE; ++data) {
-                                    int fullId = (id << DATA_BITS) | data;
-                                    fullList[fullId] = block;
+                                for (int data = 0; data < CACHED_DATA_SIZE; ++data) {
+                                    fullList[(id * CACHED_DATA_SIZE) | data] = block;
                                 }
                             }
                         }
@@ -172,8 +172,8 @@ public abstract class Block extends Position implements Metadatable, Cloneable, 
                     }
                 } else {
                     lightFilter[id] = 1;
-                    for (int data = 0; data < DATA_SIZE; ++data) {
-                        fullList[(id << DATA_BITS) | data] = new BlockUnknown(id, data);
+                    for (int data = 0; data < CACHED_DATA_SIZE; ++data) {
+                        fullList[(id * CACHED_DATA_SIZE) | data] = new BlockUnknown(id, data);
                     }
                 }
             }
@@ -191,6 +191,16 @@ public abstract class Block extends Position implements Metadatable, Cloneable, 
         return get(type.getLegacyId(), meta);
     }
 
+    public static Block getPrototype(int id, int meta) {
+        if (meta < CACHED_DATA_SIZE) {
+            return fullList[(id * CACHED_DATA_SIZE) | meta];
+        }
+
+        Block block = fullList[id * CACHED_DATA_SIZE].clone();
+        block.setDamage(meta & DATA_MASK);
+        return block;
+    }
+
     public static Block get(int id) {
         if (id < 0) {
             id = 255 - id;
@@ -199,7 +209,8 @@ public abstract class Block extends Position implements Metadatable, Cloneable, 
         if (id >= CustomBlockManager.LOWEST_CUSTOM_BLOCK_ID) {
             return CustomBlockManager.get().getBlock(id, 0);
         }
-        return fullList[id << DATA_BITS].clone();
+
+        return fullList[id * CACHED_DATA_SIZE].clone();
     }
 
     public static Block get(int id, Integer meta) {
@@ -207,12 +218,11 @@ public abstract class Block extends Position implements Metadatable, Cloneable, 
             id = 255 - id;
         }
 
-        int fullId = meta == null ? (id << DATA_BITS) : ((id << DATA_BITS) | meta);
         if (id >= CustomBlockManager.LOWEST_CUSTOM_BLOCK_ID) {
-            return CustomBlockManager.get().getBlock(fullId);
+            return CustomBlockManager.get().getBlock(id, meta == null ? 0 : meta);
         }
 
-        return fullList[fullId].clone();
+        return getPrototype(id, meta == null ? 0 : meta).clone();
     }
 
     public static Block get(int id, Integer meta, Position pos) {
@@ -226,13 +236,9 @@ public abstract class Block extends Position implements Metadatable, Cloneable, 
 
         Block block;
         if (id >= CustomBlockManager.LOWEST_CUSTOM_BLOCK_ID) {
-            int fullId = (meta != null && meta > DATA_SIZE) ? (id << DATA_BITS) : ((id << DATA_BITS) | (meta == null ? 0 : meta));
-            block = CustomBlockManager.get().getBlock(fullId);
-        } else if (meta != null && meta > DATA_SIZE) {
-            block = fullList[id << DATA_BITS].clone();
-            block.setDamage(meta);
+            block = CustomBlockManager.get().getBlock(id, meta == null ? 0 : meta);
         } else {
-            block = fullList[(id << DATA_BITS) | (meta == null ? 0 : meta)].clone();
+            block = getPrototype(id, meta == null ? 0 : meta).clone();
         }
 
         if (pos != null) {
@@ -250,11 +256,11 @@ public abstract class Block extends Position implements Metadatable, Cloneable, 
             id = 255 - id;
         }
 
-        int fullId = (id << DATA_BITS) | data;
         if (id >= CustomBlockManager.LOWEST_CUSTOM_BLOCK_ID) {
-            return CustomBlockManager.get().getBlock(fullId);
+            return CustomBlockManager.get().getBlock(id, data);
         }
-        return fullList[fullId].clone();
+
+        return getPrototype(id, data).clone();
     }
 
     public static Block get(int fullId, Level level, int x, int y, int z) {
@@ -263,10 +269,11 @@ public abstract class Block extends Position implements Metadatable, Cloneable, 
 
     public static Block get(int fullId, Level level, int x, int y, int z, BlockLayer layer) {
         Block block;
-        if ((fullId >> DATA_BITS) >= CustomBlockManager.LOWEST_CUSTOM_BLOCK_ID) {
+        int id = fullId >> DATA_BITS;
+        if (id >= CustomBlockManager.LOWEST_CUSTOM_BLOCK_ID) {
             block = CustomBlockManager.get().getBlock(fullId);
         } else {
-            block = fullList[fullId].clone();
+            block = getPrototype(id, fullId & DATA_MASK).clone();
         }
 
         block.x = x;

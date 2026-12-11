@@ -14,8 +14,8 @@
         <log4j2.version>2.25.3</log4j2.version>
         <jline.version>3.30.6</jline.version>
         <netty.version>4.1.139.Final</netty.version>
-        <nethernet.version>2.0.0.CR6-20261026.130552-16</nethernet.version>
-        <datachannel.version>0.24.6.0-20261023.142230-9</datachannel.version>
+        <nethernet.version>2.0.0.CR6-20261127.150356-27</nethernet.version>
+        <datachannel.version>0.24.6.0-20261127.134949-15</datachannel.version>
         <delombok.skip>true</delombok.skip>
     </properties>
 
