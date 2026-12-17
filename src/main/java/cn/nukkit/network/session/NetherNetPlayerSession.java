@@ -47,6 +47,7 @@ public class NetherNetPlayerSession extends SimpleChannelInboundHandler<Object> 
     private CompressionProvider compressionIn;
     private CompressionProvider compressionOut;
     private boolean compressionInitialized;
+    private boolean compressionPrefixFallbackLogged;
 
     public NetherNetPlayerSession(NetherNetInterface server, Channel channel) {
         this.server = server;
@@ -266,7 +267,22 @@ public class NetherNetPlayerSession extends SimpleChannelInboundHandler<Object> 
         CompressionProvider compressionIn = this.compressionIn;
 
         if (prefixed) {
-            compressionIn = CompressionProvider.byPrefix(buffer.readByte());
+            int prefix = buffer.getUnsignedByte(buffer.readerIndex());
+            if (prefix == 0x00 || prefix == 0x01 || prefix == 0xFF) {
+                buffer.skipBytes(1);
+                compressionIn = CompressionProvider.byPrefix((byte) prefix);
+            } else if (!this.compressionPrefixFallbackLogged) {
+                /*
+                 * Some NetherNet clients may send the negotiated compressed batch without
+                 * the optional algorithm byte. Do not eat the first byte of the compressed
+                 * stream as a prefix: retry the payload with the already negotiated provider.
+                 * Invalid compressed data is still rejected by processBatch below.
+                 */
+                this.compressionPrefixFallbackLogged = true;
+                log.warn("Received a NetherNet batch without a recognized compression prefix from {} " +
+                                "(first byte 0x{}); trying the negotiated compression provider",
+                        this.channel.remoteAddress(), Integer.toHexString(prefix).toUpperCase());
+            }
         }
 
         byte[] packetBuffer = new byte[buffer.readableBytes()];
