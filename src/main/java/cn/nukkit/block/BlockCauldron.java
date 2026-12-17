@@ -27,6 +27,11 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public class BlockCauldron extends BlockTransparentMeta {
 
+    /**
+     * Cached biome check for freezing: 1 = non-freezing, 2 = freezing.
+     */
+    private byte freezing;
+
     public BlockCauldron() {
         super(0);
     }
@@ -376,9 +381,13 @@ public class BlockCauldron extends BlockTransparentMeta {
     public int onUpdate(int type) {
         if (type == Level.BLOCK_UPDATE_RANDOM && level.isRaining() && !this.isFull()) {
             int biomeId = level.getBiomeId((int) this.x, (int) this.z);
+            if (freezing < 1) {
+                freezing = Biome.getBiome(biomeId).isFreezing() ? (byte) 2 : (byte) 1;
+            }
 
-            // Powder-snow cauldrons need a runtime block-state mapping not exposed by this legacy block model; never fake them as water.
-            if (Biome.isRainingAt(biomeId, (int) this.y + 1)
+            // Keep local precipitation checks: cold biomes must not fill a water cauldron with snow.
+            // Powder-snow cauldrons need a runtime block-state mapping not exposed by this legacy block model.
+            if (freezing == 1 && Biome.isRainingAt(biomeId, (int) this.y + 1)
                     && ThreadLocalRandom.current().nextInt(20) == 0
                     && level.canBlockSeeSky(this.up())) {
                 this.setFillLevel(this.getFillLevel() + 1);

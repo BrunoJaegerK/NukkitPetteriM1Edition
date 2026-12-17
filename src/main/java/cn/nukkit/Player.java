@@ -3389,11 +3389,12 @@ public class Player extends EntityHuman implements CommandSender, InventoryHolde
                     return;
                 }
 
+                String fail = null;
                 if (networkSession instanceof NetherNetPlayerSession ps && ps.getChannel() instanceof NetherNetChildChannel ch &&
                         ((loginChainData.isXboxAuthed() && !loginChainData.getXUID().equals(ch.attr(NetherNetChildChannel.PLAYER_INFO).get().xuid())) ||
-                                loginChainData.getParsedIdentityPublicKey() == null || TransportIdentityBinding.mismatch(ch, loginChainData.getParsedIdentityPublicKey()) != null)
+                                loginChainData.getParsedIdentityPublicKey() == null || (fail = TransportIdentityBinding.mismatch(ch, loginChainData.getParsedIdentityPublicKey())) != null)
                 ) {
-                    server.getLogger().debug("NetherNet identity mismatch");
+                    server.getLogger().debug(loginChainData.getUsername() + ": NetherNet identity mismatch: " + fail);
                     this.close("", "disconnectionScreen.notAuthenticated");
                     return;
                 }
