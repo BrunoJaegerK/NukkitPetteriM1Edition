@@ -154,7 +154,10 @@ public enum AuthInputAction {
     /**
      * @since v2168
      */
-    INTERNAL_UPDATE;
+    /**
+     * @since v2259
+     */
+    SWAP_OFFHAND;
 
     private static final AuthInputAction[] VALUES = values();
 

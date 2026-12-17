@@ -36,6 +36,7 @@ public class StartGamePacket extends DataPacket {
     private static final byte[] EMPTY_UUID;
 
     private static final Map<String, byte[]> vanillaBlockProperties2192;
+    private static final Map<String, byte[]> vanillaBlockProperties2259;
 
     static {
         try {
@@ -53,8 +54,19 @@ public class StartGamePacket extends DataPacket {
                         throw new RuntimeException(e);
                     }
                 });
-            } catch (Exception e) {
-                throw new AssertionError("Error while loading data_driven_blocks.nbt", e);
+            }
+
+            try (InputStream stream = RuntimeItemMapping.class.getClassLoader().getResourceAsStream("data_driven_blocks_2259.nbt")) {
+                CompoundTag nbt = NBTIO.read(new BufferedInputStream(new GZIPInputStream(stream)), ByteOrder.BIG_ENDIAN, false);
+                Map<String, Tag> tags = nbt.getTags();
+                vanillaBlockProperties2259 = new HashMap<>(tags.size(), 1f);
+                tags.forEach((k, v) -> {
+                    try {
+                        vanillaBlockProperties2259.put(k, NBTIO.writeNetwork(v));
+                    } catch (IOException e) {
+                        throw new RuntimeException(e);
+                    }
+                });
             }
         } catch (IOException e) {
             throw new RuntimeException(e);
@@ -278,10 +290,11 @@ public class StartGamePacket extends DataPacket {
         this.putLLong(this.currentTick);
         this.putVarInt(this.enchantmentSeed);
         {
+            Map<String, byte[]> vanillaProperties = protocol >= ProtocolInfo.v1_26_70 ? vanillaBlockProperties2259 : vanillaBlockProperties2192;
             if (protocol >= ProtocolInfo.v1_26_50_27) {
-                int total = vanillaBlockProperties2192.size() + this.blockDefinitions.size();
+                int total = vanillaProperties.size() + this.blockDefinitions.size();
                 this.putUnsignedVarInt(total);
-                for (Map.Entry<String, byte[]> data : vanillaBlockProperties2192.entrySet()) {
+                for (Map.Entry<String, byte[]> data : vanillaProperties.entrySet()) {
                     this.putString(data.getKey());
                     this.put(data.getValue());
                 }

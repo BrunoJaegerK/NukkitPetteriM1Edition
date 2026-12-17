@@ -55,7 +55,9 @@ public class ResourcePackStackPacket extends DataPacket {
             this.putString(this.gameVersion);
             if (protocol >= ProtocolInfo.v1_16_100) {
                 this.putExperiments(this.experiments);
-                if (protocol >= ProtocolInfo.v1_20_80) {
+                if (protocol >= ProtocolInfo.v1_26_70) {
+                    this.putByte((byte) 0); // EditorPackType None
+                } else if (protocol >= ProtocolInfo.v1_20_80) {
                     this.putBoolean(false); // Has Editor Packs
                 }
             }

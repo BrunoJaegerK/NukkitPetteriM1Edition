@@ -7,7 +7,9 @@ public enum InputMode {
     TOUCH(2),
     GAME_PAD(3),
     MOTION_CONTROLLER(4),
-    COUNT(5);
+    /** @since v2259 */
+    GAME_PAD_AND_MOUSE(5),
+    COUNT(6);
 
     private final int ordinal;
 

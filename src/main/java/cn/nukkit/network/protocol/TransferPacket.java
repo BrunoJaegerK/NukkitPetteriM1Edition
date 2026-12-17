@@ -24,6 +24,9 @@ public class TransferPacket extends DataPacket {
             this.putBoolean(false); // reloadWorld
             if (protocol >= ProtocolInfo.v1_26_40) {
                 this.putBoolean(false); // has gatheringsConfig
+                if (protocol >= ProtocolInfo.v1_26_70) {
+                    this.putBoolean(false); // has TransferPlayerUIOptions
+                }
             }
         }
     }
