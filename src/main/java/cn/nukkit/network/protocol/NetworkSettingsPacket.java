@@ -13,6 +13,7 @@ public class NetworkSettingsPacket extends DataPacket {
     public boolean clientThrottleEnabled;
     public byte clientThrottleThreshold;
     public float clientThrottleScalar;
+    public byte sctpRecoveryProfile = 1; // Default recovery profile for Bedrock 1.26.70
 
     @Override
     public byte pid() {
@@ -28,6 +29,9 @@ public class NetworkSettingsPacket extends DataPacket {
             this.putBoolean(this.clientThrottleEnabled);
             this.putByte(this.clientThrottleThreshold);
             this.putLFloat(this.clientThrottleScalar);
+        }
+        if (protocol >= ProtocolInfo.v1_26_70) {
+            this.putByte(this.sctpRecoveryProfile);
         }
     }
 

@@ -26,6 +26,7 @@ public class TextPacket extends DataPacket {
     public String xboxUserId = "";
     public String platformChatId = "";
     public String filteredMessage = "";
+    public boolean queue;
 
     @Override
     public byte pid() {
@@ -104,6 +105,9 @@ public class TextPacket extends DataPacket {
                     this.parameters = new String[paramCount];
                     for (int i = 0; i < this.parameters.length; i++) {
                         this.parameters[i] = this.getString();
+                    }
+                    if (protocol >= ProtocolInfo.v1_26_70) {
+                        this.queue = this.getBoolean();
                     }
                     break;
                 default:
@@ -207,6 +211,9 @@ public class TextPacket extends DataPacket {
                     this.putUnsignedVarInt(this.parameters.length);
                     for (String parameter : this.parameters) {
                         this.putString(parameter);
+                    }
+                    if (protocol >= ProtocolInfo.v1_26_70) {
+                        this.putBoolean(this.queue);
                     }
             }
         }
